@@ -1,1 +1,45 @@
 # postgresql-analyse-bench
+
+Лабораторный модуль прогнозирования транзакционной активности PostgreSQL 17.
+
+## Развёртывание стенда
+
+Из корня репозитория, в окружении с Docker Engine и Compose:
+
+```sh
+docker compose up -d --build --wait postgres
+docker compose exec -T postgres bash /opt/pg-lab/verify.sh
+```
+
+`workload` — целевая база для `pgbench`, `monitor` — служебная база для статистики
+и прогнозов. Рабочие роли: `bench`, `collector`, `scheduler`, `forecast_trainer`,
+`api_reader`. Адрес с хоста по умолчанию — `127.0.0.1:55432`; внутри Compose —
+`postgres:5432`. Данные сохраняются в томе `postgres_data`.
+
+Если Docker не может выделить подсеть автоматически (например, из-за маршрутов
+VPN в WSL2), укажите свободную подсеть в `COMPOSE_SUBNET`, например
+`172.30.111.0/24`.
+
+Пароли по умолчанию предназначены для локального учебного стенда.
+Для своей конфигурации задайте `POSTGRES_PORT`, `POSTGRES_PASSWORD`,
+`BENCH_PASSWORD`, `COLLECTOR_PASSWORD`, `SCHEDULER_PASSWORD`, `TRAINER_PASSWORD`
+и `API_PASSWORD` в локальном `.env` перед первым запуском. При использовании
+существующего тома переменные паролей сами по себе не меняют роли PostgreSQL.
+
+### Проверка T01 / A01
+
+Проверено на Debian 13 внутри WSL2, Docker Engine 29.8.1 и Compose 5.5.1.
+Для чистого запуска использован отдельный проект:
+
+```sh
+COMPOSE_SUBNET=172.30.112.0/24 POSTGRES_PORT=55433 docker compose -p pgforecast-a01 up -d --wait postgres
+docker compose -p pgforecast-a01 exec -T postgres bash /opt/pg-lab/verify.sh
+```
+
+PostgreSQL 17.12, `pg_stat_statements` 1.11, `plpython3u` 1.0. Все три
+источника прочитаны ролью `collector`. В SQL отработали Python 3.11.2,
+NumPy 1.26.4, pandas 2.2.3, SciPy 1.14.1 и statsmodels 0.14.5.
+На контрольном ряду получены `[12, 12, 12]` базовым методом и
+`[10.8, 9.72, 8.748]` ARIMA с фиксированными параметрами.
+Неверный пароль дал `collector_connection_failed`; временное снятие права
+на чтение `pg_stat_statements` дало `source_unavailable: pg_stat_statements`.
