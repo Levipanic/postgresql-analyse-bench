@@ -25,6 +25,13 @@ docker compose exec -T postgres bash /opt/pg-lab/verify.sh
 `TARGET_DATABASE`, `CLUSTER_ID` и `POLL_SECONDS`. Разовый запуск:
 `docker compose run --rm collector python -m pg_load_forecast.collector --once`.
 
+Планировщик: `docker compose up -d --build scheduler`. После трёх
+непрерывных пригодных минут он раз в минуту вызывает `monitor.forecast_tps`
+и сохраняет 30 точек одним выпуском. Настройки: `SCHEDULER_INTERVAL_SECONDS`,
+`MAX_ORIGIN_AGE_SECONDS`, `ALERT_THRESHOLD_TPS`, `MIN_EXCEEDANCE_MINUTES` и
+`ALERT_MERGE_GAP_MINUTES`. `--once --origin <UTC>` позволяет повторить расчёт
+для явно указанной закрытой минуты.
+
 Если Docker не может выделить подсеть автоматически (например, из-за маршрутов
 VPN в WSL2), укажите свободную подсеть в `COMPOSE_SUBNET`, например
 `172.30.111.0/24`.
@@ -131,3 +138,17 @@ bash benchmarks/laboratory.sh pgforecast-s1 55441 172.30.121.0/24 \
 294 транзакциями. Манифесты, журналы и экспорты сформированы в
 `runs/t09-smoke-s*/`; повтор S3 на отдельном стенде выполнил 715 транзакций.
 Длительные горизонты проверяются по отдельным 315-минутным прогонам.
+
+### Проверка T05 / A06–A07
+
+```sh
+docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U postgres -d monitor \
+  < sql/checks/forecast.sql
+docker compose run --rm --no-deps scheduler \
+  python -m pg_load_forecast.forecasting --once --origin 2026-12-06T21:11:00Z
+```
+
+SQL-проверка исключила модель и точку из будущего и подтвердила отказ при
+недостаточной истории. Два одновременных запуска за `21:11Z` вернули один
+выпуск `e86b0f3f-063c-4b7b-bf8c-61cfd9ec2143` с 30 точками. После поступления
+двух фактических минут они сопоставились по `target_at`, прогноз не изменился.

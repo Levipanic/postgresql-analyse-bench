@@ -53,6 +53,18 @@ services:
       POLL_SECONDS: ${POLL_SECONDS:-10}
       MAX_SNAPSHOT_GAP_SECONDS: ${MAX_SNAPSHOT_GAP_SECONDS:-15}
       SUSPECT_TPS: ${SUSPECT_TPS:-100000}
+  scheduler:
+    <<: *app
+    command: ["python", "-m", "pg_load_forecast.forecasting"]
+    environment:
+      <<: *db-environment
+      PGUSER: scheduler
+      PGPASSWORD: ${SCHEDULER_PASSWORD:-local-scheduler}
+      SCHEDULER_INTERVAL_SECONDS: ${SCHEDULER_INTERVAL_SECONDS:-60}
+      MAX_ORIGIN_AGE_SECONDS: ${MAX_ORIGIN_AGE_SECONDS:-120}
+      ALERT_THRESHOLD_TPS: ${ALERT_THRESHOLD_TPS:-50}
+      MIN_EXCEEDANCE_MINUTES: ${MIN_EXCEEDANCE_MINUTES:-2}
+      ALERT_MERGE_GAP_MINUTES: ${ALERT_MERGE_GAP_MINUTES:-1}
 
 volumes:
   postgres_data:
