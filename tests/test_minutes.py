@@ -65,6 +65,16 @@ class MinuteAggregationTest(unittest.TestCase):
         self.assertEqual(metric[7:9], (None, "reset"))
         self.assertEqual(queries, [])
 
+    def test_query_coverage_rounding_cannot_exceed_sixty_seconds(self):
+        offsets = (0, 11610656, 24226795, 36455316, 47997665, 60000000)
+        statements = [
+            (START + timedelta(microseconds=offset), (100, {KEY: (START, (index, index, 0))}))
+            for index, offset in enumerate(offsets)
+        ]
+        metric, queries, _ = calculate(statements=statements)
+        self.assertEqual(metric[8], "ok")
+        self.assertEqual(queries[0][-1], 60)
+
 
 if __name__ == "__main__":
     unittest.main()

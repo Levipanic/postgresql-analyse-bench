@@ -37,6 +37,9 @@ docker compose exec -T postgres bash /opt/pg-lab/verify.sh
 на `/docs`. FastAPI читает готовые данные ролью `api_reader`. Свежесть настраивают
 `SNAPSHOT_STALE_SECONDS` (30) и `FORECAST_STALE_SECONDS` (120).
 
+[Проверки стенда и приложения](docs/VALIDATION.md) содержат команды для
+чистого прогона, имитации сбоев и контрольного запуска на Arch Linux.
+
 Если Docker не может выделить подсеть автоматически (например, из-за маршрутов
 VPN в WSL2), укажите свободную подсеть в `COMPOSE_SUBNET`, например
 `172.30.111.0/24`.

@@ -119,7 +119,7 @@ def aggregate(readings, first_end, last_end, max_gap, suspect_tps):
             calls += query_calls
             total_time += query_time
             if any(execution.totals):
-                statement_rows.append((end, *key, query_calls, query_time, query_rows, execution.coverage))
+                statement_rows.append((end, *key, query_calls, query_time, query_rows, min(60, execution.coverage)))
 
         metric_rows.append((
             end, bucket.identity, min(60, bucket.coverage), quality, tps, blocks, temporary,
