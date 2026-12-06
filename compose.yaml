@@ -50,6 +50,8 @@ services:
       TARGET_DATABASE: ${TARGET_DATABASE:-workload}
       CLUSTER_ID: ${CLUSTER_ID:-local}
       POLL_SECONDS: ${POLL_SECONDS:-10}
+      MAX_SNAPSHOT_GAP_SECONDS: ${MAX_SNAPSHOT_GAP_SECONDS:-15}
+      SUSPECT_TPS: ${SUSPECT_TPS:-100000}
 
 volumes:
   postgres_data:

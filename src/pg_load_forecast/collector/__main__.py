@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 
 import psycopg
 
+from .aggregation import close_minutes
 from .snapshots import collect
 
 
@@ -28,8 +29,10 @@ def main():
     target = os.environ.get("TARGET_DATABASE", "workload")
     cluster = os.environ.get("CLUSTER_ID", "local")
     interval = int(os.environ.get("POLL_SECONDS", "10"))
-    if interval < 1 or not all((source_id, target, cluster)):
-        parser.error("source, target and cluster must be set, and POLL_SECONDS must be positive")
+    max_gap = float(os.environ.get("MAX_SNAPSHOT_GAP_SECONDS", "15"))
+    suspect_tps = float(os.environ.get("SUSPECT_TPS", "100000"))
+    if not (0 < interval <= max_gap < 3600 and 0 < suspect_tps < float("inf")) or not all((source_id, target, cluster)):
+        parser.error("invalid source, poll interval, maximum gap or suspect TPS threshold")
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     conn = None
@@ -45,6 +48,7 @@ def main():
                         application_name="activity-collector",
                     )
                 snapshot_id, errors = collect(conn, source_id, target, cluster, poll_key)
+                close_minutes(conn, source_id, cluster, max_gap, suspect_tps)
                 if errors:
                     logging.warning("snapshot_id=%s source_errors=%s", snapshot_id, ",".join(errors))
                 elif args.once:

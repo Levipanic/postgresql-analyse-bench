@@ -75,3 +75,21 @@ docker compose -p pgforecast-a01 exec -T postgres psql -X -v ON_ERROR_STOP=1 \
 базы сборщик отметил две ошибки, сохранил кластерный снимок и время
 предыдущего успешного опроса; после возврата корректного имени все три
 источника снова получили статус `ok`.
+
+### Проверка T04 / A03–A05
+
+Минуты помечаются временем окончания в UTC. `MAX_SNAPSHOT_GAP_SECONDS`
+по умолчанию равен 15, `SUSPECT_TPS` — 100000. Новые параметры действуют
+для следующих минут; ранее опубликованные значения сохраняются.
+
+```sh
+PYTHONPATH=src python -m unittest discover -s tests -v
+docker compose exec -T postgres psql -X -U postgres -d monitor -c \
+  "SELECT minute_end, quality, tps, covered_seconds FROM monitor.metric_minutes ORDER BY minute_end DESC LIMIT 5"
+```
+
+Четыре проверки агрегации прошли: дробление интервала на границе минуты,
+различение нуля/разрыва/сброса/выброса, взвешенное время выполнения и смена
+поколения счётчиков. На стенде с `pgbench -c 2 -j 2 -R 35 -T 76 workload`
+полностью покрытая минута `2026-12-06 21:03:00Z` дала 15,22 TPS;
+подтверждены ненулевые приращения фоновой записи и времени запросов.
