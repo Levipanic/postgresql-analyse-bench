@@ -16,6 +16,10 @@ docker compose exec -T postgres bash /opt/pg-lab/verify.sh
 `api_reader`. Адрес с хоста по умолчанию — `127.0.0.1:55432`; внутри Compose —
 `postgres:5432`. Данные сохраняются в томе `postgres_data`.
 
+После запуска примените миграции служебной схемы: `bash sql/migrate.sh`.
+При повторном запуске уже применённые миграции пропускаются. Если меняется
+схема существующего стенда, добавляйте новую миграцию вместо правки старой.
+
 Если Docker не может выделить подсеть автоматически (например, из-за маршрутов
 VPN в WSL2), укажите свободную подсеть в `COMPOSE_SUBNET`, например
 `172.30.111.0/24`.
@@ -43,3 +47,15 @@ NumPy 1.26.4, pandas 2.2.3, SciPy 1.14.1 и statsmodels 0.14.5.
 `[10.8, 9.72, 8.748]` ARIMA с фиксированными параметрами.
 Неверный пароль дал `collector_connection_failed`; временное снятие права
 на чтение `pg_stat_statements` дало `source_unavailable: pg_stat_statements`.
+
+### Проверка T02
+
+На том же стенде два одновременных запуска
+`COMPOSE_PROJECT_NAME=pgforecast-a01 bash sql/migrate.sh` применили
+`001_storage.sql` один раз. Проверены повторная вставка снимка и выпуска,
+а также права ролей; проверочные записи откатились:
+
+```sh
+docker compose -p pgforecast-a01 exec -T postgres psql -X -v ON_ERROR_STOP=1 \
+  -U postgres -d monitor < sql/checks/storage.sql
+```
