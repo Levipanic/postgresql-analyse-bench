@@ -117,23 +117,55 @@ function show() {
   byId("metrics").textContent = last && !viewingArchive
     ? `Последняя минута: чтение ${measured(last.blocks_read, "блоков")}, временные файлы ${measured(last.temp_bytes, "байт")}, среднее время запросов ${measured(last.statement_avg_ms, "мс")}.`
     : "";
+  const alert = view?.alert;
+  byId("alert").textContent = alert
+    ? `Ожидается превышение ${measured(alert.threshold_tps, "TPS")} с ${stamp(alert.first_crossing_at)}. Пик: ${measured(alert.peak_tps, "TPS")} в ${stamp(alert.peak_at)}.`
+    : (view ? "Длительного превышения порога не ожидается." : "");
+  byId("alert").classList.toggle("warning", Boolean(alert));
+  const window = live?.quiet_window;
+  byId("quiet-window").textContent = viewingArchive || !view
+    ? ""
+    : (window
+      ? `Окно для фоновой задачи: ${stamp(window.start_at)} — ${stamp(window.end_at)}, в среднем ${measured(window.mean_predicted_tps, "TPS")}.`
+      : "Подходящего окна для фоновой задачи сейчас нет.");
+}
+
+function showTop(queries) {
+  byId("query-info").textContent = queries.length ? "" : "За этот интервал нет сопоставимой статистики запросов.";
+  byId("queries").replaceChildren(...queries.map((query) => {
+    const row = document.createElement("tr");
+    for (const value of [
+      query.query_id, query.user_id, query.toplevel ? "да" : "нет", number.format(query.calls),
+      number.format(query.total_exec_ms), query.mean_exec_ms === null ? "—" : number.format(query.mean_exec_ms),
+    ]) {
+      const cell = document.createElement("td");
+      cell.textContent = value;
+      row.append(cell);
+    }
+    return row;
+  }));
 }
 
 async function refresh() {
   const version = ++generation;
   const horizon = byId("horizon").value;
   const selected = byId("archive").value;
+  const duration = byId("duration");
+  duration.max = horizon;
+  duration.value = Math.min(Number(horizon), Math.max(1, Math.round(duration.valueAsNumber || 5)));
   const end = new Date();
   const start = new Date(end.getTime() - 60 * 60000);
+  const interval = { from: start.toISOString(), to: end.toISOString() };
   const results = await Promise.allSettled([
     get("/status"),
-    get("/metrics/history", { from: start.toISOString(), to: end.toISOString() }),
-    get("/forecast/latest", { horizon_minutes: horizon }),
+    get("/metrics/history", interval),
+    get("/forecast/latest", { horizon_minutes: horizon, task_duration_minutes: duration.value }),
     get("/forecasts", { limit: 20 }),
     selected ? get(`/forecasts/${selected}`, { horizon_minutes: horizon }) : Promise.resolve(null),
+    get("/queries/top", interval),
   ]);
   if (version !== generation) return;
-  const [state, metrics, forecast, releases, archiveView] = results;
+  const [state, metrics, forecast, releases, archiveView, top] = results;
   if (state.status === "fulfilled") renderStatus(state.value);
   else {
     byId("status").textContent = "Обновление прервалось. Показаны последние загруженные данные.";
@@ -143,10 +175,12 @@ async function refresh() {
   if (forecast.status === "fulfilled") live = forecast.value;
   if (releases.status === "fulfilled") updateArchive(releases.value.runs);
   if (archiveView.status === "fulfilled") archived = archiveView.value;
+  if (top.status === "fulfilled") showTop(top.value.queries);
   show();
 }
 
 byId("horizon").addEventListener("change", refresh);
+byId("duration").addEventListener("change", refresh);
 byId("archive").addEventListener("change", () => {
   archived = null;
   refresh();

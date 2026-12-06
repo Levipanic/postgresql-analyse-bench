@@ -130,3 +130,19 @@ def points(conn, run, horizon):
         """,
         (SOURCE, run["run_id"], horizon),
     ).fetchall()
+
+
+def top_queries(conn, start, end, limit):
+    return conn.execute(
+        """
+        SELECT queryid::text AS query_id, userid::text AS user_id, toplevel,
+               sum(calls) AS calls, sum(total_exec_time) AS total_exec_ms,
+               sum(total_exec_time) / nullif(sum(calls), 0) AS mean_exec_ms
+        FROM monitor.statement_minutes
+        WHERE source_id = %s AND minute_end >= %s AND minute_end < %s
+        GROUP BY dbid, userid, queryid, toplevel
+        ORDER BY sum(total_exec_time) DESC, dbid, userid, queryid, toplevel
+        LIMIT %s
+        """,
+        (SOURCE, start, end, limit),
+    ).fetchall()

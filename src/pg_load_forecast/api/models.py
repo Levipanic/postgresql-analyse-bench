@@ -110,3 +110,16 @@ class LatestForecast(BaseModel):
 
 class Archive(BaseModel):
     runs: list[ForecastMeta]
+
+
+class QueryEntry(BaseModel):
+    query_id: str
+    user_id: str
+    toplevel: bool
+    calls: float
+    total_exec_ms: float
+    mean_exec_ms: float | None
+
+
+class TopQueries(BaseModel):
+    queries: list[QueryEntry]

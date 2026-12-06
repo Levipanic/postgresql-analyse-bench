@@ -23,12 +23,26 @@
       <div class="controls">
         <label>Горизонт <select id="horizon"><option value="15">15 мин</option><option value="30" selected>30 мин</option></select></label>
         <label>Выпуск <select id="archive"><option value="">Последний прогноз</option></select></label>
+        <label>Фоновая задача, мин <input id="duration" type="number" value="5" min="1" max="30" step="1" inputmode="numeric"></label>
         <a href="/docs">Документация API</a>
       </div>
       <p id="forecast-info" aria-live="polite"></p>
       <p class="legend"><span>Факт</span><span>Прогноз</span><span>Порог TPS</span></p>
       <svg id="chart" viewBox="0 0 960 320" role="img" aria-label="График наблюдаемого и прогнозируемого TPS"></svg>
       <p id="metrics"></p>
+      <p id="alert" role="status"></p>
+      <p id="quiet-window"></p>
+    </section>
+    <section class="panel">
+      <h2>Запросы за последний час</h2>
+      <p>Начните дополнительный анализ с запросов, занявших больше всего времени: проверьте план и условия запуска.</p>
+      <p id="query-info"></p>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Query ID</th><th>Роль (OID)</th><th>Верхний уровень</th><th>Вызовы</th><th>Всего, мс</th><th>Среднее, мс</th></tr></thead>
+          <tbody id="queries"></tbody>
+        </table>
+      </div>
     </section>
   </main>
 </body>

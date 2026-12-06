@@ -29,3 +29,7 @@ a { color: #174f7a; }
 .point-fact { fill: #1970ae; }
 .point-predicted { fill: #07806e; }
 .warning { color: #9d3a1d; }
+input[type="number"] { max-width: 5rem; }
+.table-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: .4rem .5rem; border-bottom: 1px solid #d4e0e7; white-space: nowrap; }

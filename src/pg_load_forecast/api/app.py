@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import AwareDatetime
 
+from ..forecasting.events import future_samples, make_alert, quiet_window
 from . import models, storage
 
 
@@ -108,13 +109,22 @@ def latest(horizon_minutes: Horizon = 30, task_duration_minutes: Annotated[int, 
     with storage.reading() as conn:
         state = storage.source_state(conn)
         run = storage.latest(conn)
-        view = None
-        if run is not None:
-            view = {
-                "run": run, "horizon_minutes": horizon_minutes,
-                "points": storage.points(conn, run, horizon_minutes), "alert": None,
-            }
-    return {"state": storage.forecast_state(state, run, datetime.now(UTC)), "forecast": view, "quiet_window": None}
+        points = storage.points(conn, run, horizon_minutes) if run is not None else []
+    now = datetime.now(UTC)
+    freshness = storage.forecast_state(state, run, now)
+    if run is None:
+        return {"state": freshness, "forecast": None, "quiet_window": None}
+    eligible = future_samples(points, now)
+    window = quiet_window(eligible, run["threshold_tps"], task_duration_minutes) if freshness == "ready" else None
+    return {
+        "state": freshness, "forecast": forecast_view(run, horizon_minutes, points, eligible),
+        "quiet_window": window,
+    }
+
+
+def forecast_view(run, horizon, points, eligible):
+    alert = make_alert(eligible, run["threshold_tps"], run["min_exceedance_minutes"], run["merge_gap_minutes"])
+    return {"run": run, "horizon_minutes": horizon, "points": points, "alert": alert}
 
 
 @app.get("/api/v1/forecasts", operation_id="listForecastRuns", response_model=models.Archive, responses=READ_ERRORS)
@@ -132,4 +142,12 @@ def archived(run_id: UUID, horizon_minutes: Horizon = 30):
         run = storage.archived(conn, run_id)
         if run is None:
             raise ApiError(404, "not_found", "Выпуск прогноза не найден.")
-        return {"run": run, "horizon_minutes": horizon_minutes, "points": storage.points(conn, run, horizon_minutes), "alert": None}
+        points = storage.points(conn, run, horizon_minutes)
+    return forecast_view(run, horizon_minutes, points, future_samples(points, run["issued_at"]))
+
+
+@app.get("/api/v1/queries/top", operation_id="listTopQueries", response_model=models.TopQueries, responses=READ_ERRORS)
+def top_queries(start: Start, end: End, limit: Annotated[int, Query(ge=1, le=100)] = 10):
+    start, end = time_range(start, end)
+    with storage.reading() as conn:
+        return {"queries": storage.top_queries(conn, start, end, limit)}

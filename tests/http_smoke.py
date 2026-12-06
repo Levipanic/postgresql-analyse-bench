@@ -38,11 +38,21 @@ def main():
     span = {"from": (now - timedelta(hours=1)).isoformat(), "to": now.isoformat()}
     history = get(version + "/metrics/history", span)
     assert history["database_points"] and history["cluster_points"]
+    queries = get(version + "/queries/top", span)["queries"]
+    assert all(isinstance(query["query_id"], str) for query in queries)
+    ranks = [query["total_exec_ms"] for query in queries]
+    assert ranks == sorted(ranks, reverse=True)
     assert get(version + "/metrics/history", {"from": "INVALID"}, 422)["code"] == "invalid_input"
     bogus = "12345678-0000-4000-8000-000000000000"
     assert get(version + f"/forecasts/{bogus}", status=404)["code"] == "not_found"
-    current = get(version + "/forecast/latest", {"horizon_minutes": 30})["forecast"]
+    latest = get(version + "/forecast/latest", {"horizon_minutes": 30, "task_duration_minutes": 5})
+    current = latest["forecast"]
     assert current and len(current["points"]) == 30
+    if latest["quiet_window"] is not None:
+        assert latest["quiet_window"]["duration_minutes"] == 5
+        assert latest["quiet_window"]["mean_predicted_tps"] <= current["run"]["threshold_tps"]
+    if current["alert"] is not None:
+        assert current["alert"]["peak_tps"] > current["run"]["threshold_tps"]
     assert get(
         version + "/forecast/latest", {"horizon_minutes": 15, "task_duration_minutes": 16}, 422,
     )["code"] == "invalid_input"
@@ -58,7 +68,7 @@ def main():
     assert [point["target_at"] for point in archived30["points"][:15]] == [
         point["target_at"] for point in archived15["points"]
     ]
-    print(f"HTTP checks passed: {len(history['database_points'])} minutes, 15/30 points, archive {current['run']['run_id']}")
+    print(f"HTTP checks passed: {len(history['database_points'])} minutes, 15/30 points, {len(queries)} queries")
 
 
 if __name__ == "__main__":
