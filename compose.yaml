@@ -1,3 +1,19 @@
+x-app: &app
+  build:
+    context: .
+    dockerfile: docker/app/Dockerfile
+  image: ${COMPOSE_PROJECT_NAME:-pg-load-forecast}-python
+  depends_on:
+    postgres:
+      condition: service_healthy
+  restart: unless-stopped
+
+x-db-environment: &db-environment
+  PGHOST: postgres
+  PGDATABASE: monitor
+  PGCONNECT_TIMEOUT: "5"
+  SOURCE_ID: ${SOURCE_ID:-workload}
+
 services:
   postgres:
     build: docker/postgres
@@ -24,6 +40,16 @@ services:
       interval: 2s
       timeout: 2s
       retries: 30
+  collector:
+    <<: *app
+    command: ["python", "-m", "pg_load_forecast.collector"]
+    environment:
+      <<: *db-environment
+      PGUSER: collector
+      PGPASSWORD: ${COLLECTOR_PASSWORD:-local-collector}
+      TARGET_DATABASE: ${TARGET_DATABASE:-workload}
+      CLUSTER_ID: ${CLUSTER_ID:-local}
+      POLL_SECONDS: ${POLL_SECONDS:-10}
 
 volumes:
   postgres_data:

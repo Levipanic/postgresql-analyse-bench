@@ -20,6 +20,11 @@ docker compose exec -T postgres bash /opt/pg-lab/verify.sh
 При повторном запуске уже применённые миграции пропускаются. Если меняется
 схема существующего стенда, добавляйте новую миграцию вместо правки старой.
 
+Запуск сборщика: `docker compose up -d --build collector`. По умолчанию он
+опрашивает базу `workload` каждые 10 секунд. Настройки: `SOURCE_ID`,
+`TARGET_DATABASE`, `CLUSTER_ID` и `POLL_SECONDS`. Разовый запуск:
+`docker compose run --rm collector python -m pg_load_forecast.collector --once`.
+
 Если Docker не может выделить подсеть автоматически (например, из-за маршрутов
 VPN в WSL2), укажите свободную подсеть в `COMPOSE_SUBNET`, например
 `172.30.111.0/24`.
@@ -59,3 +64,14 @@ NumPy 1.26.4, pandas 2.2.3, SciPy 1.14.1 и statsmodels 0.14.5.
 docker compose -p pgforecast-a01 exec -T postgres psql -X -v ON_ERROR_STOP=1 \
   -U postgres -d monitor < sql/checks/storage.sql
 ```
+
+### Проверка T03
+
+На стенде A01 `pgbench -i -s 1` подготовил тестовую базу. Запуск
+`pgbench -c 2 -j 2 -R 40 -T 21 workload` под ролью `bench` выполнил 789
+транзакций без ошибок. В служебной базе проверены снимки всех трёх
+источников, в снимках запросов видна только роль нагрузки. Два запуска с
+одним `--poll-key` вернули один `snapshot_id`. При указании отсутствующей
+базы сборщик отметил две ошибки, сохранил кластерный снимок и время
+предыдущего успешного опроса; после возврата корректного имени все три
+источника снова получили статус `ok`.
