@@ -65,6 +65,23 @@ services:
       ALERT_THRESHOLD_TPS: ${ALERT_THRESHOLD_TPS:-50}
       MIN_EXCEEDANCE_MINUTES: ${MIN_EXCEEDANCE_MINUTES:-2}
       ALERT_MERGE_GAP_MINUTES: ${ALERT_MERGE_GAP_MINUTES:-1}
+  api:
+    <<: *app
+    command: ["uvicorn", "pg_load_forecast.api.app:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2).close()"]
+      interval: 2s
+      timeout: 3s
+      retries: 10
+    environment:
+      <<: *db-environment
+      PGUSER: api_reader
+      PGPASSWORD: ${API_PASSWORD:-local-api}
+      CLUSTER_ID: ${CLUSTER_ID:-local}
+      SNAPSHOT_STALE_SECONDS: ${SNAPSHOT_STALE_SECONDS:-30}
+      FORECAST_STALE_SECONDS: ${FORECAST_STALE_SECONDS:-120}
 
 volumes:
   postgres_data:

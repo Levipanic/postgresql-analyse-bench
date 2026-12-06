@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Прогноз активности PostgreSQL</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <script defer src="/assets/dashboard.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">PostgreSQL 17 · лабораторный мониторинг</p>
+      <h1>Прогноз активности PostgreSQL</h1>
+      <p>TPS — завершённые транзакции в секунду, включая откаты.</p>
+    </header>
+    <section class="panel" aria-label="Состояние">
+      <p id="status" role="status">Загружаем состояние…</p>
+      <ul id="sources"></ul>
+    </section>
+    <section class="panel">
+      <h2>Транзакционная активность</h2>
+      <div class="controls">
+        <label>Горизонт <select id="horizon"><option value="15">15 мин</option><option value="30" selected>30 мин</option></select></label>
+        <label>Выпуск <select id="archive"><option value="">Последний прогноз</option></select></label>
+        <a href="/docs">Документация API</a>
+      </div>
+      <p id="forecast-info" aria-live="polite"></p>
+      <p class="legend"><span>Факт</span><span>Прогноз</span><span>Порог TPS</span></p>
+      <svg id="chart" viewBox="0 0 960 320" role="img" aria-label="График наблюдаемого и прогнозируемого TPS"></svg>
+      <p id="metrics"></p>
+    </section>
+  </main>
+</body>
+</html>
