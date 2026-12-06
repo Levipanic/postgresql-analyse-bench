@@ -2,6 +2,7 @@ x-app: &app
   build:
     context: .
     dockerfile: docker/app/Dockerfile
+    target: runtime
   image: ${COMPOSE_PROJECT_NAME:-pg-load-forecast}-python
   depends_on:
     postgres:
@@ -82,6 +83,20 @@ services:
       CLUSTER_ID: ${CLUSTER_ID:-local}
       SNAPSHOT_STALE_SECONDS: ${SNAPSHOT_STALE_SECONDS:-30}
       FORECAST_STALE_SECONDS: ${FORECAST_STALE_SECONDS:-120}
+  trainer:
+    <<: *app
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: docker/app/Dockerfile
+      target: models
+    image: ${COMPOSE_PROJECT_NAME:-pg-load-forecast}-models
+    restart: "no"
+    command: ["python", "-m", "pg_load_forecast.forecasting.train", "--help"]
+    environment:
+      <<: *db-environment
+      PGUSER: forecast_trainer
+      PGPASSWORD: ${TRAINER_PASSWORD:-local-trainer}
 
 volumes:
   postgres_data:

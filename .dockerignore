@@ -2,6 +2,9 @@
 !docker/
 !docker/app/
 !docker/app/requirements.txt
+!docker/app/models.txt
+!docker/postgres/
+!docker/postgres/requirements.txt
 !src/
 !src/**
 **/__pycache__
