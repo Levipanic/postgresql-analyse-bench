@@ -2,6 +2,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+case "${1:-}" in
+    "") client=(docker compose exec -T postgres psql) ;;
+    --direct) client=(psql) ;;
+    *) echo "Usage: bash sql/migrate.sh [--direct]" >&2; exit 2 ;;
+esac
+
 for migration in sql/migrations/[0-9]*.sql; do
     checksum=$(sha256sum "$migration")
     checksum=${checksum%% *}
@@ -36,6 +42,6 @@ INSERT INTO monitor.schema_migrations (name, checksum) VALUES (:'name', :'checks
 \endif
 COMMIT;
 SQL
-    } | docker compose exec -T postgres psql -X --quiet -v ON_ERROR_STOP=1 \
+    } | "${client[@]}" -X --quiet -v ON_ERROR_STOP=1 \
         --username postgres --dbname monitor -v name="${migration##*/}" -v checksum="$checksum"
 done

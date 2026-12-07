@@ -13,6 +13,7 @@
       <p class="eyebrow">PostgreSQL 17 · лабораторный мониторинг</p>
       <h1>Прогноз активности PostgreSQL</h1>
       <p>TPS — завершённые транзакции в секунду, включая откаты.</p>
+      <p id="demo-banner" class="demo-notice" hidden></p>
     </header>
     <section class="panel" aria-label="Состояние">
       <p id="status" role="status">Загружаем состояние…</p>
@@ -24,7 +25,7 @@
         <label>Горизонт <select id="horizon"><option value="15">15 мин</option><option value="30" selected>30 мин</option></select></label>
         <label>Выпуск <select id="archive"><option value="">Последний прогноз</option></select></label>
         <label>Фоновая задача, мин <input id="duration" type="number" value="5" min="1" max="30" step="1" inputmode="numeric"></label>
-        <a href="/docs">Документация API</a>
+        <a id="api-docs" href="/docs">Документация API</a>
       </div>
       <p id="forecast-info" aria-live="polite"></p>
       <p class="legend"><span>Факт</span><span>Прогноз</span><span>Порог TPS</span></p>
@@ -34,7 +35,7 @@
       <p id="quiet-window"></p>
     </section>
     <section class="panel">
-      <h2>Запросы за последний час</h2>
+      <h2 id="queries-title">Запросы за последний час</h2>
       <p>Начните дополнительный анализ с запросов, занявших больше всего времени: проверьте план и условия запуска.</p>
       <p id="query-info"></p>
       <div class="table-scroll">

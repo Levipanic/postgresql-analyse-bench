@@ -1,0 +1,46 @@
+services:
+  postgres:
+    image: pgforecast-demo-postgres:portable
+    ports: !reset []
+  migrate:
+    image: pgforecast-demo-postgres:portable
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["bash", "/demo/sql/migrate.sh", "--direct"]
+    environment:
+      PGHOST: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:-local-admin}
+    volumes:
+      - ./sql:/demo/sql:ro
+  api:
+    image: pgforecast-demo-app:portable
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  collector:
+    image: pgforecast-demo-app:portable
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  scheduler:
+    image: pgforecast-demo-app:portable
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  load:
+    image: pgforecast-demo-postgres:portable
+    profiles: ["load"]
+    restart: "no"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    entrypoint: ["bash", "/demo/traffic.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: bench
+      PGPASSWORD: ${BENCH_PASSWORD:-local-bench}
+      PGDATABASE: workload
+    volumes:
+      - ./demo/traffic.sh:/demo/traffic.sh:ro

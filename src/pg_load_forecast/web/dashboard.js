@@ -13,17 +13,34 @@ const states = {
 };
 const sourceStates = { ready: "доступен", unavailable: "недоступен", unknown: "нет наблюдений" };
 const api = "/api/v1";
+const demo = window.activityDemo;
+const pageParams = new URLSearchParams(location.search);
+const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 let generation = 0;
 let history = [];
 let live = null;
 let archived = null;
+let archiveError = "";
+
+function demoData(path, params) {
+  switch (path) {
+    case "/status": return demo.status;
+    case "/metrics/history": return demo.history;
+    case "/forecast/latest": return { forecast: null };
+    case "/forecasts": return { runs: [demo.archives["30"].run] };
+    case "/queries/top": return demo.queries;
+    case `/forecasts/${demo.archives["30"].run.run_id}`: return demo.archives[params.horizon_minutes];
+    default: throw new Error("Выпуск отсутствует в демонстрационном архиве.");
+  }
+}
 
 async function get(path, params = {}) {
+  if (demo) return demoData(path, params);
   const query = new URLSearchParams(params).toString();
   const response = await fetch(`${api}${path}${query ? `?${query}` : ""}`, { cache: "no-store" });
   if (!response.ok) {
     const problem = await response.json();
-    throw new Error(problem.message || "Запрос не выполнен");
+    throw Object.assign(new Error(problem.message || "Запрос не выполнен"), { status: response.status });
   }
   return response.json();
 }
@@ -82,9 +99,10 @@ function draw(fact, predicted, threshold) {
 
 function renderStatus(status) {
   const last = stamp(status.last_successful_snapshot_at);
-  byId("status").textContent = `${states[status.forecast_state]}. Последний успешный снимок: ${last}.`
+  const label = demo ? "Записанное состояние стенда" : states[status.forecast_state];
+  byId("status").textContent = `${label}. Последний успешный снимок: ${last}.`
     + (status.storage_state === "unavailable" ? " Хранилище недоступно; показаны последние загруженные данные." : "");
-  byId("status").classList.toggle("warning", status.forecast_state === "stale" || status.storage_state === "unavailable");
+  byId("status").classList.toggle("warning", !demo && (status.forecast_state === "stale" || status.storage_state === "unavailable"));
   byId("sources").replaceChildren(...status.sources.map((source) => {
     const entry = document.createElement("li");
     entry.textContent = `${source.name}: ${sourceStates[source.state]} · ${stamp(source.last_success_at)}`;
@@ -98,7 +116,7 @@ function updateArchive(runs) {
   const existing = select.selectedOptions[0];
   const options = runs.map((run) => new Option(`${stamp(run.issued_at)} · ${run.model}`, run.run_id));
   if (selected && !runs.some((run) => run.run_id === selected)) options.push(existing);
-  select.replaceChildren(new Option("Последний прогноз", ""), ...options);
+  select.replaceChildren(new Option(demo ? "История наблюдений" : "Последний прогноз", ""), ...options);
   select.value = selected;
 }
 
@@ -112,7 +130,7 @@ function show() {
   draw(fact, predicted, view?.run.threshold_tps ?? null);
   byId("forecast-info").textContent = view
     ? `${view.run.model} · ${view.run.model_version_id} · выпуск ${stamp(view.run.issued_at)} · ${view.horizon_minutes} мин`
-    : "Сохранённый прогноз пока недоступен.";
+    : archiveError || (demo ? "Исторические наблюдения лабораторного прогона." : "Сохранённый прогноз пока недоступен.");
   const last = history.at(-1);
   byId("metrics").textContent = last && !viewingArchive
     ? `Последняя минута: чтение ${measured(last.blocks_read, "блоков")}, временные файлы ${measured(last.temp_bytes, "байт")}, среднее время запросов ${measured(last.statement_avg_ms, "мс")}.`
@@ -122,11 +140,11 @@ function show() {
     ? `Ожидается превышение ${measured(alert.threshold_tps, "TPS")} с ${stamp(alert.first_crossing_at)}. Пик: ${measured(alert.peak_tps, "TPS")} в ${stamp(alert.peak_at)}.`
     : (view ? "Длительного превышения порога не ожидается." : "");
   byId("alert").classList.toggle("warning", Boolean(alert));
-  const window = live?.quiet_window;
-  byId("quiet-window").textContent = viewingArchive || !view
+  const quiet = demo?.quiet_example?.quiet_window ?? live?.quiet_window;
+  byId("quiet-window").textContent = !demo && (viewingArchive || !view)
     ? ""
-    : (window
-      ? `Окно для фоновой задачи: ${stamp(window.start_at)} — ${stamp(window.end_at)}, в среднем ${measured(window.mean_predicted_tps, "TPS")}.`
+    : (quiet
+      ? `${demo ? "Пример из другого сохранённого выпуска" : "Окно для фоновой задачи"}: ${stamp(quiet.start_at)} — ${stamp(quiet.end_at)}, в среднем ${measured(quiet.mean_predicted_tps, "TPS")}.`
       : "Подходящего окна для фоновой задачи сейчас нет.");
 }
 
@@ -174,16 +192,51 @@ async function refresh() {
   if (metrics.status === "fulfilled") history = metrics.value.database_points;
   if (forecast.status === "fulfilled") live = forecast.value;
   if (releases.status === "fulfilled") updateArchive(releases.value.runs);
-  if (archiveView.status === "fulfilled") archived = archiveView.value;
+  if (archiveView.status === "fulfilled") {
+    archived = archiveView.value;
+    archiveError = "";
+    if (archived && byId("archive").value === archived.run.run_id) {
+      byId("archive").selectedOptions[0].textContent = `${stamp(archived.run.issued_at)} · ${archived.run.model}`;
+    }
+  } else if (selected && (archived?.run.run_id !== selected || archiveView.reason.status === 404)) {
+    archived = null;
+    archiveError = archiveView.reason.message;
+  }
   if (top.status === "fulfilled") showTop(top.value.queries);
   show();
 }
 
-byId("horizon").addEventListener("change", refresh);
+function changeView() {
+  if (!demo) {
+    const url = new URL(location.href);
+    const selected = byId("archive").value;
+    if (selected) url.searchParams.set("run_id", selected);
+    else url.searchParams.delete("run_id");
+    url.searchParams.set("horizon", byId("horizon").value);
+    window.history.replaceState(null, "", url);
+  }
+  refresh();
+}
+
+const initialRun = demo?.archives["30"].run.run_id ?? pageParams.get("run_id");
+if (initialRun && uuid.test(initialRun)) {
+  byId("archive").add(new Option("Архивный выпуск", initialRun, true, true));
+}
+if (["15", "30"].includes(pageParams.get("horizon"))) byId("horizon").value = pageParams.get("horizon");
+if (demo) {
+  byId("demo-banner").textContent = `Архивное демо · ${demo.provenance.label}. Реальные измерения; подключение к базе не требуется.`;
+  byId("demo-banner").hidden = false;
+  byId("api-docs").hidden = true;
+  byId("duration").disabled = true;
+  byId("queries-title").textContent = "Запросы сохранённого прогона";
+}
+
+byId("horizon").addEventListener("change", changeView);
 byId("duration").addEventListener("change", refresh);
 byId("archive").addEventListener("change", () => {
   archived = null;
-  refresh();
+  archiveError = "";
+  changeView();
 });
 refresh();
-setInterval(refresh, 10000);
+if (!demo) setInterval(refresh, 10000);
