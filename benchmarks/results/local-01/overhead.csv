@@ -1,0 +1,10 @@
+repetition,sampling_seconds,tps,latency_ms,failed_transactions,memory_file
+1,0,399.680305,2.102,0.0,r1-poll-0-memory.json
+1,10,399.681064,1.445,0.0,r1-poll-10-memory.json
+1,5,399.681202,1.712,0.0,r1-poll-5-memory.json
+2,10,402.635805,1.495,0.0,r2-poll-10-memory.json
+2,5,402.634244,1.454,0.0,r2-poll-5-memory.json
+2,0,402.635407,1.475,0.0,r2-poll-0-memory.json
+3,5,398.913072,1.459,0.0,r3-poll-5-memory.json
+3,0,398.924747,1.973,0.0,r3-poll-0-memory.json
+3,10,398.924392,1.445,0.0,r3-poll-10-memory.json

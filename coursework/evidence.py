@@ -4,6 +4,7 @@ import csv
 import json
 import re
 from collections import defaultdict
+from datetime import datetime
 from pathlib import Path
 from statistics import mean, median
 
@@ -91,6 +92,7 @@ def forecast_results(runs, prefix):
     metrics = [row for row in rows(folder / "forecast_metrics.csv") if row["split"] == "test"]
     alerts = rows(folder / "alert_metrics.csv")
     scenarios = []
+    surge_details = []
     for run_id in summary["runs"]:
         directory = runs / run_id
         manifest = read_json(directory / "manifest.json")
@@ -100,6 +102,23 @@ def forecast_results(runs, prefix):
             manifest["parameters"]["scenario"], manifest["parameters"]["label"],
             len(rows(directory / "metric_minutes.csv")), bench_transactions(directory),
         ))
+        if manifest["parameters"]["scenario"] == "S4":
+            phase = next(phase for phase in manifest["phases"] if phase["event"] == "surge")
+            first_minute = datetime.fromisoformat(phase["started_at"]).replace(second=0, microsecond=0)
+            finish = datetime.fromisoformat(phase["ended_at"])
+            events = [
+                row for row in rows(directory / "evaluation" / "alert_events.csv")
+                if row["horizon_minutes"] == "30" and row["actual_start"]
+                and first_minute <= datetime.fromisoformat(row["actual_start"]) < finish
+            ]
+            matches = sorted({
+                MODELS[row["model"]] for row in events if row["outcome"] == "matched"
+            })
+            result = "засчитано: " + ", ".join(matches) if matches else (
+                "засчитанных предупреждений нет" if events else "сопоставимый эпизод отсутствует"
+            )
+            kind = "основной прогон" if manifest["parameters"]["label"] == "primary" else "контрольный прогон"
+            surge_details.append(f"{kind} — {result}")
 
     grouped = defaultdict(list)
     for row in metrics:
@@ -187,6 +206,9 @@ def forecast_results(runs, prefix):
         alert_summary
         + f" Объединённая точность: {number(matching / warning_count if warning_count else None)}; "
         + f"полнота: {number(matching / event_count if event_count else None)}.",
+        "Число пороговых эпизодов включает естественные колебания нагрузки. Отдельно "
+        "проверено совпадение с фактическим эпизодом, начавшимся в фазе запрограммированного всплеска "
+        "с точностью до минуты: " + "; ".join(surge_details) + ".",
     ]
     graph = runs / f"{prefix}-primary-s4" / "evaluation" / "forecast.png"
     if graph.is_file():
@@ -271,6 +293,21 @@ def resources_text(runs, prefix, require_full):
         "Пробная серия включала по одному повтору в каждом режиме, одновременно на хосте шли длительные "
         "эксперименты. Этот замер подтверждает работоспособность инструмента, но не обосновывает выбор частоты."
     )
+    collector_memory_mib = []
+    for sample in groups.get(10, []):
+        measurements = read_json(overhead / sample["memory_file"])
+        for measurement in measurements:
+            if measurement["Name"].endswith("-collector-1"):
+                amount = measurement["MemUsage"].split("/", 1)[0].strip()
+                value = re.fullmatch(r"([\d.]+)\s*(B|KiB|MiB|GiB)", amount)
+                if value:
+                    collector_memory_mib.append(
+                        float(value[1]) * {"B": 2 ** -20, "KiB": 2 ** -10, "MiB": 1, "GiB": 1024}[value[2]]
+                    )
+    memory_note = (
+        f" Медиана снимков памяти контейнера сборщика при опросе каждые 10 с — "
+        f"{number(median(collector_memory_mib))} MiB." if collector_memory_mib else ""
+    )
     fit_file = runs / f"{prefix}-summary" / "resources.csv"
     fit_text = ""
     if fit_file.is_file():
@@ -292,7 +329,7 @@ def resources_text(runs, prefix, require_full):
     else:
         resource_note = "Показатели затрат предварительные."
     return {
-        "text": paragraph + "\n\n" + overview + sql_message + fit_text,
+        "text": paragraph + "\n\n" + overview + sql_message + memory_note + fit_text,
         "spoken": resource_note + sql_message,
         "median": medians,
         "full": full,

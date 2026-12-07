@@ -225,8 +225,15 @@ def prepare(workspace, output, prefix, preliminary):
         raise ValueError("There are no common test pairs for some required horizons")
 
     resources = evidence.resources_text(runs, prefix, require_full=not preliminary)
-    chapter1 = workspace / "docs" / "Курсовая — первая глава.docx"
-    cover = title_details(workspace / "docs" / "Презентация_первого_этапа_по_шаблону.pptx")
+    inputs = workspace / "coursework" / "inputs"
+    chapter1 = inputs / "first-chapter.docx"
+    if not chapter1.is_file():
+        chapter1 = workspace / "docs" / "Курсовая — первая глава.docx"
+    cover_file = inputs / "cover.json"
+    cover = (
+        evidence.read_json(cover_file) if cover_file.is_file()
+        else title_details(workspace / "docs" / "Презентация_первого_этапа_по_шаблону.pptx")
+    )
     current = checks.get("windows", {})
     archive = current.get("archive")
     example = runs / "t11-browser" / "defense-archive.json"
@@ -277,10 +284,10 @@ def prepare(workspace, output, prefix, preliminary):
             (bundle / "archive-example.json").write_text(json.dumps(archive, indent=2, ensure_ascii=False), encoding="utf-8")
         (bundle / "sources.json").write_text(json.dumps({
             "stage": "preliminary" if preliminary else "final", "series": prefix,
-            "reference_chapter": str(chapter1.relative_to(workspace)),
+            "reference_chapter": chapter1.relative_to(workspace).as_posix(),
             "checks": {name: data["run_id"] for name, data in checks.items()},
             "archive_run_id": archive["run"]["run_id"] if archive else None,
-            "forecast_figure": str(results["graph"].relative_to(workspace)) if results["graph"] else None,
+            "forecast_figure": results["graph"].relative_to(workspace).as_posix() if results["graph"] else None,
         }, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         bundle.rename(output)
     print(output)

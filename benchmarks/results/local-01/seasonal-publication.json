@@ -1,0 +1,195 @@
+{
+  "run": {
+    "run_id": "238d453b-d0a8-4d6f-ae29-b082200399c3",
+    "origin_at": "2026-12-07T13:50:00Z",
+    "issued_at": "2026-12-07T13:50:20.041388Z",
+    "model": "seasonal_naive",
+    "model_version_id": "seasonal-naive-local-01-v1",
+    "steps": 30,
+    "threshold_tps": 50.0
+  },
+  "horizon_minutes": 30,
+  "points": [
+    {
+      "step_minutes": 1,
+      "target_at": "2026-12-07T13:51:00Z",
+      "predicted_tps": 0.03333333333333333,
+      "actual_tps": 0.03333333333333333
+    },
+    {
+      "step_minutes": 2,
+      "target_at": "2026-12-07T13:52:00Z",
+      "predicted_tps": 0.03333333333333333,
+      "actual_tps": 0.03333333333333333
+    },
+    {
+      "step_minutes": 3,
+      "target_at": "2026-12-07T13:53:00Z",
+      "predicted_tps": 0.03333333333333333,
+      "actual_tps": 0.033333333333333326
+    },
+    {
+      "step_minutes": 4,
+      "target_at": "2026-12-07T13:54:00Z",
+      "predicted_tps": 0.03333333333333333,
+      "actual_tps": null
+    },
+    {
+      "step_minutes": 5,
+      "target_at": "2026-12-07T13:55:00Z",
+      "predicted_tps": 0.03333333333333333,
+      "actual_tps": null
+    },
+    {
+      "step_minutes": 6,
+      "target_at": "2026-12-07T13:56:00Z",
+      "predicted_tps": 0.033333333333333326,
+      "actual_tps": null
+    },
+    {
+      "step_minutes": 7,
+      "target_at": "2026-12-07T13:57:00Z",
+      "predicted_tps": 0.03333333333333333,
+      "actual_tps": null
+    },
+    {
+      "step_minutes": 8,
+      "target_at": "2026-12-07T13:58:00Z",
+      "predicted_tps": 0.03333333333333333,
+      "actual_tps": null
+    },
+    {
+      "step_minutes": 9,
+      "target_at": "2026-12-07T13:59:00Z",
+      "predicted_tps": 0.03333333333333333,
+      "actual_tps": null
+    },
+    {
+      "step_minutes": 10,
+      "target_at": "2026-12-07T14:00:00Z",
+      "predicted_tps": 0.03333333333333334,
+      "actual_tps": null
+    },
+    {
+      "step_minutes": 11,
+      "target_at": "2026-12-07T14:01:00Z",
+      "predicted_tps": 0.03333333333333333,
+      "actual_tps": null
+    },
+    {
+      "step_minutes": 12,
+      "target_at": "2026-12-07T14:02:00Z",
+      "predicted_tps": 0.03333333333333333,
+      "actual_tps": null
+    },
+    {
+      "step_minutes": 13,
+      "target_at": "2026-12-07T14:03:00Z",
+      "predicted_tps": 0.03333333333333333,
+      "actual_tps": null
+    },
+    {
+      "step_minutes": 14,
+      "target_at": "2026-12-07T14:04:00Z",
+      "predicted_tps": 0.03333333333333333,
+      "actual_tps": null
+    },
+    {
+      "step_minutes": 15,
+      "target_at": "2026-12-07T14:05:00Z",
+      "predicted_tps": 0.03333333333333333,
+      "actual_tps": null
+    },
+    {
+      "step_minutes": 16,
+      "target_at": "2026-12-07T14:06:00Z",
+      "predicted_tps": 0.03333333333333333,
+      "actual_tps": null
+    },
+    {
+      "step_minutes": 17,
+      "target_at": "2026-12-07T14:07:00Z",
+      "predicted_tps": 0.03333333333333333,
+      "actual_tps": null
+    },
+    {
+      "step_minutes": 18,
+      "target_at": "2026-12-07T14:08:00Z",
+      "predicted_tps": 0.03333333333333333,
+      "actual_tps": null
+    },
+    {
+      "step_minutes": 19,
+      "target_at": "2026-12-07T14:09:00Z",
+      "predicted_tps": 0.033333333333333326,
+      "actual_tps": null
+    },
+    {
+      "step_minutes": 20,
+      "target_at": "2026-12-07T14:10:00Z",
+      "predicted_tps": 0.03333333333333333,
+      "actual_tps": null
+    },
+    {
+      "step_minutes": 21,
+      "target_at": "2026-12-07T14:11:00Z",
+      "predicted_tps": 0.03333333333333333,
+      "actual_tps": null
+    },
+    {
+      "step_minutes": 22,
+      "target_at": "2026-12-07T14:12:00Z",
+      "predicted_tps": 0.03333333333333333,
+      "actual_tps": null
+    },
+    {
+      "step_minutes": 23,
+      "target_at": "2026-12-07T14:13:00Z",
+      "predicted_tps": 0.03333333333333333,
+      "actual_tps": null
+    },
+    {
+      "step_minutes": 24,
+      "target_at": "2026-12-07T14:14:00Z",
+      "predicted_tps": 0.03333333333333333,
+      "actual_tps": null
+    },
+    {
+      "step_minutes": 25,
+      "target_at": "2026-12-07T14:15:00Z",
+      "predicted_tps": 0.03333333333333333,
+      "actual_tps": null
+    },
+    {
+      "step_minutes": 26,
+      "target_at": "2026-12-07T14:16:00Z",
+      "predicted_tps": 0.033333333333333326,
+      "actual_tps": null
+    },
+    {
+      "step_minutes": 27,
+      "target_at": "2026-12-07T14:17:00Z",
+      "predicted_tps": 0.03333333333333333,
+      "actual_tps": null
+    },
+    {
+      "step_minutes": 28,
+      "target_at": "2026-12-07T14:18:00Z",
+      "predicted_tps": 0.03333333333333333,
+      "actual_tps": null
+    },
+    {
+      "step_minutes": 29,
+      "target_at": "2026-12-07T14:19:00Z",
+      "predicted_tps": 0.03333333333333333,
+      "actual_tps": null
+    },
+    {
+      "step_minutes": 30,
+      "target_at": "2026-12-07T14:20:00Z",
+      "predicted_tps": 0.03333333333333334,
+      "actual_tps": null
+    }
+  ],
+  "alert": null
+}

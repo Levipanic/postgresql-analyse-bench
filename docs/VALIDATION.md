@@ -1,8 +1,9 @@
 # Проверки стенда и приложения
 
 Приёмка выполняется по данным лабораторной базы. PostgreSQL и рабочие
-процессы запускаются в Linux-контейнерах. Метрики и подтверждения прогонов
-сохраняются локально в `runs/`, отдельно от исходного кода.
+процессы запускаются в Linux-контейнерах. Скрипты сохраняют результаты
+в `runs/`. Отчёты Windows и Arch для финального комплекта входят в
+[архив серии `local-01`](../benchmarks/results/local-01/README.md).
 
 ## Быстрые проверки
 
@@ -97,6 +98,6 @@ DOCKER_HOST=unix:///mnt/wsl/pgforecast-engine/docker.sock \
 | A06–A08 | `sql/checks/storage.sql`, `sql/checks/forecast.sql`, `tests/model_smoke.py`; записи о конкурентной публикации в README |
 | A09–A12 | `tests/http_smoke.py`, `tests/test_events.py`, архивный выпуск и скриншоты в материалах защиты |
 | A13–A14 | `tests/e2e_lab.py`: сбои, 503/422, восстановление и отсутствие строк подключения в открытых журналах |
-| A15–A17 | `benchmarks/suite.sh`, `benchmarks/evaluate_suite.sh`, `benchmarks/overhead.py`, каталоги реальных прогонов |
-| A18 | Отдельные отчёты сквозной проверки Windows и Arch Linux |
-| A19 | Курсовая, презентация и сценарий демонстрации |
+| A15–A17 | [`local-01`](../benchmarks/results/local-01/README.md): данные, метрики и команды повтора |
+| A18 | Отчёты Windows и Arch в `evidence.zip`, [демо](../demo/README.md) |
+| A19 | [Курсовая, презентация и выступление](../coursework/README.md) |

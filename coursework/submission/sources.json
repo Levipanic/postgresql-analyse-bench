@@ -1,0 +1,11 @@
+{
+  "stage": "final",
+  "series": "local-01",
+  "reference_chapter": "coursework/inputs/first-chapter.docx",
+  "checks": {
+    "windows": "t11-windows-wsl-verified",
+    "arch": "t11-arch-wsl-verified"
+  },
+  "archive_run_id": "fa5a0984-f5e2-479c-a311-5c5ded6d5b8f",
+  "forecast_figure": "runs/local-01-primary-s4/evaluation/forecast.png"
+}

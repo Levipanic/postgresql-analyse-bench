@@ -1,0 +1,19 @@
+{
+  "preferred_supported_model_on_validation": "seasonal_naive",
+  "validation_mean_mae_tps_across_runs": {
+    "naive": 7.668706516787619,
+    "seasonal_naive": 1.501151486612682,
+    "arima": 7.1421335381779025
+  },
+  "missing_test_horizons": {},
+  "runs": [
+    "local-01-primary-s1",
+    "local-01-primary-s2",
+    "local-01-primary-s3",
+    "local-01-primary-s4",
+    "local-01-control-s1",
+    "local-01-control-s2",
+    "local-01-control-s3",
+    "local-01-control-s4"
+  ]
+}
