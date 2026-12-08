@@ -93,9 +93,9 @@ DOCKER_HOST=unix:///mnt/wsl/pgforecast-engine/docker.sock \
 
 | Проверки | Где искать подтверждение |
 | --- | --- |
-| A01–A02 | Инициализация стенда, `verify.sh`, сбор под `pgbench` и повторный ключ: [README](../README.md) |
+| A01–A02 | Инициализация стенда, `verify.sh`, сбор под `pgbench` и повторный ключ: [протокол T01–T03](https://github.com/Levipanic/postgresql-analyse-bench/blob/b33996eccf04bd7d48a5fd483716ba8121a3895a/README.md#L61-L100) |
 | A03–A05 | `tests/test_minutes.py`, реальные минутные ряды и побочные показатели |
-| A06–A08 | `sql/checks/storage.sql`, `sql/checks/forecast.sql`, `tests/model_smoke.py`; записи о конкурентной публикации в README |
+| A06–A08 | `sql/checks/storage.sql`, `sql/checks/forecast.sql`, `tests/model_smoke.py`; [протокол конкурентной публикации](https://github.com/Levipanic/postgresql-analyse-bench/blob/b33996eccf04bd7d48a5fd483716ba8121a3895a/README.md#L158-L170) |
 | A09–A12 | `tests/http_smoke.py`, `tests/test_events.py`, архивный выпуск и скриншоты в материалах защиты |
 | A13–A14 | `tests/e2e_lab.py`: сбои, 503/422, восстановление и отсутствие строк подключения в открытых журналах |
 | A15–A17 | [`local-01`](../benchmarks/results/local-01/README.md): данные, метрики и команды повтора |
