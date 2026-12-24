@@ -75,10 +75,14 @@ paths:
   /api/v1/forecast/compare:
     post:
       operationId: compareForecasts
-      summary: Пересчитать четыре прогноза по одним свежим измерениям без публикации выпуска
+      summary: Пересчитать прогнозы по одним свежим измерениям без публикации выпуска
+      parameters:
+        - name: steps
+          in: query
+          schema: {type: integer, minimum: 15, maximum: 30, default: 15}
       responses:
         '200':
-          description: Общая история, метки целевых минут и прогнозы TPS на 15 минут
+          description: Общая история и прогнозы TPS на 15–30 минут; недоступная модель возвращает null
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Comparison'}
@@ -213,10 +217,12 @@ components:
           items: {type: string, format: date-time}
         forecasts:
           type: object
-          required: [naive, seasonal_naive, arima, prophet]
+          required: [naive, seasonal_naive, arima, sarima, prophet]
           additionalProperties:
-            type: array
-            items: {type: number}
+            anyOf:
+              - type: array
+                items: {type: number}
+              - type: "null"
     Error:
       type: object
       required: [code, message]

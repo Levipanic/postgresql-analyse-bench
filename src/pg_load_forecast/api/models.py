@@ -123,7 +123,7 @@ class Comparison(BaseModel):
     season_minutes: int
     history: list[ComparisonObservation]
     targets: list[datetime]
-    forecasts: dict[Literal["naive", "seasonal_naive", "arima", "prophet"], list[float]]
+    forecasts: dict[Literal["naive", "seasonal_naive", "arima", "sarima", "prophet"], list[float] | None]
 
 
 class QueryEntry(BaseModel):

@@ -134,7 +134,7 @@ def forecast_view(run, horizon, points, eligible):
     "/api/v1/forecast/compare", operation_id="compareForecasts", response_model=models.Comparison,
     responses={409: {"model": models.Error}, 503: {"model": models.Error}},
 )
-def compare_forecasts():
+def compare_forecasts(steps: Annotated[int, Query(ge=15, le=30)] = 15):
     with storage.reading() as conn:
         history = storage.comparison_history(conn, comparison.MAX_HISTORY)
     if not history or datetime.now(UTC) - history[-1]["minute_end"] > timedelta(minutes=3):
@@ -143,7 +143,7 @@ def compare_forecasts():
         raise ApiError(409, "insufficient_history",
                        f"Нужно {comparison.MIN_HISTORY} минут подряд; сейчас доступно {len(history)}. Попробуйте чуть позже.")
     try:
-        forecasts = comparison.compare(history)
+        forecasts = comparison.compare(history, steps)
     except (ArithmeticError, ValueError, RuntimeError):
         _logger.exception("Model comparison failed")
         raise ApiError(503, "comparison_failed", "Не удалось рассчитать модели по текущим данным.") from None
@@ -151,7 +151,7 @@ def compare_forecasts():
     return {
         "calculated_at": datetime.now(UTC), "origin_at": origin, "season_minutes": comparison.SEASON,
         "history": history, "forecasts": forecasts,
-        "targets": [origin + step * comparison.MINUTE for step in range(1, comparison.HORIZON + 1)],
+        "targets": [origin + step * comparison.MINUTE for step in range(1, steps + 1)],
     }
 
 

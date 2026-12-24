@@ -21,6 +21,49 @@ let history = [];
 let live = null;
 let archived = null;
 let archiveError = "";
+let modelForecast = null;
+let previousModelForecast = null;
+let selectedWinner = null;
+let selectionScore = null;
+let selectionBusy = false;
+const modelLabels = {naive: "Последнее значение", seasonal_naive: "Сезонное повторение", arima: "ARIMA", sarima: "SARIMA", prophet: "Prophet"};
+const candidates = ["seasonal_naive", "arima", "sarima", "prophet"];
+
+function scorePrevious(previous, next, observations) {
+  if (!previous) return null;
+  const target = previous.targets[0];
+  if (next.origin_at !== target) return null;
+  const actual = observations.find((row) => row.minute_end === target && row.quality === "ok" && !row.suspect);
+  if (!actual || actual.tps === null || Date.parse(previous.calculated_at) >= Date.parse(target)) return null;
+  const scores = candidates.filter((name) => previous.forecasts[name] && next.forecasts[name])
+    .map((name) => ({name, error: Math.abs(previous.forecasts[name][0] - actual.tps)}));
+  scores.sort((a, b) => a.error - b.error || candidates.indexOf(a.name) - candidates.indexOf(b.name));
+  return scores.length ? {winner: scores[0].name, score: {target, actual: actual.tps, error: scores[0].error}} : null;
+}
+
+// Comparison is deliberately per open page: no claim that these are archived releases.
+async function updateModels() {
+  const latest = history.at(-1);
+  if (demo || selectionBusy || !latest || latest.quality !== "ok" || latest.suspect) return;
+  if (modelForecast && modelForecast.origin_at === latest.minute_end) return;
+  if (Date.now() - Date.parse(latest.minute_end) > 180000) return;
+  selectionBusy = true;
+  try {
+    const next = await get("/forecast/compare", {steps: 30}, "POST");
+    if (modelForecast && next.origin_at === modelForecast.origin_at) return;
+    previousModelForecast = modelForecast;
+    // The comparison endpoint may observe a newly closed minute after the history request.
+    // Its own history is already restricted to consecutive quality=ok observations.
+    const comparisonHistory = next.history.map((row) => ({...row, quality: "ok", suspect: false}));
+    const scored = scorePrevious(previousModelForecast, next, comparisonHistory);
+    selectedWinner = scored?.winner ?? null;
+    selectionScore = scored?.score ?? null;
+    modelForecast = next;
+    show();
+  } catch (error) {
+    byId("selection-info").textContent = `Сравнение моделей пока недоступно: ${error.message}`;
+  } finally { selectionBusy = false; }
+}
 
 function demoData(path, params) {
   switch (path) {
@@ -111,12 +154,16 @@ function initComparison() {
 
   function render() {
     const values = data.forecasts[selected.dataset.model];
+    if (!values) {
+      byId("comparison-summary").textContent = `${selected.textContent}: недостаточно истории или ошибка расчёта (SARIMA требует не менее 15 минут).`;
+      return;
+    }
     const fact = data.history.map(({ minute_end, tps }) => [Date.parse(minute_end), tps]);
     const predicted = data.targets.map((target, index) => [Date.parse(target), values[index]]);
     const chart = byId("comparison-chart");
     chart.setAttribute("aria-label", `Факт и прогноз: ${selected.textContent}`);
     draw(fact, predicted, null, chart, {
-      origin: Date.parse(data.origin_at), max: Math.max(...Object.values(data.forecasts).flat()),
+      origin: Date.parse(data.origin_at), max: Math.max(...Object.values(data.forecasts).filter(Boolean).flat()),
     });
     for (const button of buttons) button.setAttribute("aria-pressed", String(button === selected));
     const detail = selected.dataset.model === "seasonal_naive" ? ` (цикл ${data.season_minutes} мин)` : "";
@@ -174,26 +221,49 @@ function updateArchive(runs) {
 
 function show() {
   const viewingArchive = Boolean(byId("archive").value);
+  const modelChoice = byId("live-model").value;
+  byId("live-model").disabled = viewingArchive || Boolean(demo);
+  const modelName = modelChoice === "auto" ? selectedWinner : modelChoice;
+  const modelValues = !viewingArchive && modelChoice !== "published" && modelName
+    && modelForecast && Date.now() - Date.parse(modelForecast.origin_at) <= 180000 && modelForecast.forecasts[modelName];
   const view = viewingArchive ? archived : live?.forecast;
   const fact = viewingArchive
     ? (view?.points ?? []).map((point) => [Date.parse(point.target_at), point.actual_tps])
     : history.map((point) => [Date.parse(point.minute_end), point.tps]);
-  const predicted = (view?.points ?? []).map((point) => [Date.parse(point.target_at), point.predicted_tps]);
+  const predicted = modelValues
+    ? modelForecast.targets.slice(0, Number(byId("horizon").value)).map((target, i) => [Date.parse(target), modelValues[i]])
+    : ((modelChoice === "published" || viewingArchive || (modelChoice === "auto" && !selectedWinner))
+      ? (view?.points ?? []).map((point) => [Date.parse(point.target_at), point.predicted_tps]) : []);
   draw(fact, predicted, view?.run.threshold_tps ?? null);
   byId("forecast-info").textContent = view
     ? `${view.run.model} · ${view.run.model_version_id} · выпуск ${stamp(view.run.issued_at)} · ${view.horizon_minutes} мин`
     : archiveError || (demo ? "Исторические наблюдения лабораторного прогона." : "Сохранённый прогноз пока недоступен.");
+  if (!viewingArchive && modelChoice !== "published") {
+    if (modelValues) {
+      byId("forecast-info").textContent = `${modelLabels[modelName]} · расчёт ${stamp(modelForecast.calculated_at)} · временный прогноз, не архивный выпуск`;
+      byId("selection-info").textContent = modelChoice === "auto" && selectionScore
+        ? `Автовыбор по одной минуте: факт ${measured(selectionScore.actual, "TPS")}, ошибка победителя ${measured(selectionScore.error, "TPS")}. Это демонстрационная оценка, не гарантия лучшей модели.`
+        : "Расчёт обновляется при открытой странице; архив плановых выпусков хранится отдельно.";
+    } else if (modelChoice === "auto" && !selectedWinner) {
+      byId("selection-info").textContent = "Ожидаем факт первой минуты для сравнения моделей. Пока показан плановый прогноз naive.";
+    } else {
+      byId("forecast-info").textContent = `${modelLabels[modelName] ?? "Модель"}: прогноз пока недоступен или устарел.`;
+      byId("selection-info").textContent = "SARIMA требует минимум 15 пригодных минут; при ошибке модели попробуйте позже.";
+    }
+  } else {
+    byId("selection-info").textContent = viewingArchive ? "Показан сохранённый выпуск; выбор модели относится только к текущему расчёту." : "";
+  }
   const last = history.at(-1);
   byId("metrics").textContent = last && !viewingArchive
     ? `Последняя минута: чтение ${measured(last.blocks_read, "блоков")}, временные файлы ${measured(last.temp_bytes, "байт")}, среднее время запросов ${measured(last.statement_avg_ms, "мс")}.`
     : "";
-  const alert = view?.alert;
-  byId("alert").textContent = alert
+  const alert = (modelValues || (!viewingArchive && modelChoice !== "published" && modelChoice !== "auto")) ? null : view?.alert;
+  byId("alert").textContent = modelValues ? "Предупреждения и тихое окно доступны для планового выпуска." : alert
     ? `Ожидается превышение ${measured(alert.threshold_tps, "TPS")} с ${stamp(alert.first_crossing_at)}. Пик: ${measured(alert.peak_tps, "TPS")} в ${stamp(alert.peak_at)}.`
     : (view ? "Длительного превышения порога не ожидается." : "");
   byId("alert").classList.toggle("warning", Boolean(alert));
-  const quiet = demo?.quiet_example?.quiet_window ?? live?.quiet_window;
-  byId("quiet-window").textContent = !demo && (viewingArchive || !view)
+  const quiet = modelValues || (!viewingArchive && modelChoice !== "published" && modelChoice !== "auto") ? null : (demo?.quiet_example?.quiet_window ?? live?.quiet_window);
+  byId("quiet-window").textContent = modelValues || (!viewingArchive && modelChoice !== "published" && modelChoice !== "auto") ? "" : !demo && (viewingArchive || !view)
     ? ""
     : (quiet
       ? `${demo ? "Пример из другого сохранённого выпуска" : "Окно для фоновой задачи"}: ${stamp(quiet.start_at)} — ${stamp(quiet.end_at)}, в среднем ${measured(quiet.mean_predicted_tps, "TPS")}.`
@@ -256,6 +326,7 @@ async function refresh() {
   }
   if (top.status === "fulfilled") showTop(top.value.queries);
   show();
+  updateModels();
 }
 
 function changeView() {
@@ -283,6 +354,7 @@ if (demo) {
   byId("queries-title").textContent = "Запросы сохранённого прогона";
 }
 
+byId("live-model").addEventListener("change", show);
 byId("horizon").addEventListener("change", changeView);
 byId("duration").addEventListener("change", refresh);
 byId("archive").addEventListener("change", () => {

@@ -17,13 +17,13 @@
     </header>
     <section id="comparison" class="panel" hidden>
       <h2>Сравнение моделей</h2>
-      <p>Четыре прогноза на 15 минут по одним и тем же свежим измерениям PostgreSQL.</p>
+      <p>Четыре модели на 15 минут по одним и тем же свежим измерениям PostgreSQL.</p>
       <button type="button" id="calculate" class="primary">Рассчитать на свежих данных</button>
       <p id="comparison-status" role="status">Для расчёта нужно не менее 6 минут непрерывных измерений.</p>
       <div class="model-switch" role="group" aria-label="Модель прогноза">
-        <button type="button" data-model="naive" aria-pressed="true" disabled>Последнее значение</button>
-        <button type="button" data-model="seasonal_naive" aria-pressed="false" disabled>Сезонное повторение</button>
+        <button type="button" data-model="seasonal_naive" aria-pressed="true" disabled>Сезонное повторение</button>
         <button type="button" data-model="arima" aria-pressed="false" disabled>ARIMA</button>
+        <button type="button" data-model="sarima" aria-pressed="false" disabled>SARIMA</button>
         <button type="button" data-model="prophet" aria-pressed="false" disabled>Prophet</button>
       </div>
       <div id="comparison-result" hidden>
@@ -40,11 +40,13 @@
       <h2>Транзакционная активность</h2>
       <div class="controls">
         <label>Горизонт <select id="horizon"><option value="15">15 мин</option><option value="30" selected>30 мин</option></select></label>
+        <label>Модель <select id="live-model"><option value="auto">Автоматически (по одной минуте)</option><option value="seasonal_naive">Сезонное повторение</option><option value="arima">ARIMA</option><option value="sarima">SARIMA</option><option value="prophet">Prophet</option><option value="published">Плановый выпуск</option></select></label>
         <label>Выпуск <select id="archive"><option value="">Последний прогноз</option></select></label>
         <label>Фоновая задача, мин <input id="duration" type="number" value="5" min="1" max="30" step="1" inputmode="numeric"></label>
         <a id="api-docs" href="/docs">Документация API</a>
       </div>
       <p id="forecast-info" aria-live="polite"></p>
+      <p id="selection-info" role="status"></p>
       <p class="legend"><span>Факт</span><span>Прогноз</span><span>Порог TPS</span></p>
       <svg id="chart" viewBox="0 0 960 320" role="img" aria-label="График наблюдаемого и прогнозируемого TPS"></svg>
       <p id="metrics"></p>
