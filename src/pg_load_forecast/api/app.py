@@ -1,3 +1,4 @@
+import logging
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from threading import Lock
@@ -11,6 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import AwareDatetime
 
+from ..forecasting import comparison
 from ..forecasting.events import future_samples, make_alert, quiet_window
 from . import models, storage
 
@@ -21,6 +23,7 @@ app.mount("/assets", StaticFiles(directory=web), name="assets")
 _cache_lock = Lock()
 _last_state = None
 _had_run = False
+_logger = logging.getLogger(__name__)
 
 
 class ApiError(Exception):
@@ -125,6 +128,31 @@ def latest(horizon_minutes: Horizon = 30, task_duration_minutes: Annotated[int, 
 def forecast_view(run, horizon, points, eligible):
     alert = make_alert(eligible, run["threshold_tps"], run["min_exceedance_minutes"], run["merge_gap_minutes"])
     return {"run": run, "horizon_minutes": horizon, "points": points, "alert": alert}
+
+
+@app.post(
+    "/api/v1/forecast/compare", operation_id="compareForecasts", response_model=models.Comparison,
+    responses={409: {"model": models.Error}, 503: {"model": models.Error}},
+)
+def compare_forecasts():
+    with storage.reading() as conn:
+        history = storage.comparison_history(conn, comparison.MAX_HISTORY)
+    if not history or datetime.now(UTC) - history[-1]["minute_end"] > timedelta(minutes=3):
+        raise ApiError(409, "no_recent_history", "Нет свежих измерений TPS. Проверьте, запущен ли сборщик.")
+    if len(history) < comparison.MIN_HISTORY:
+        raise ApiError(409, "insufficient_history",
+                       f"Нужно {comparison.MIN_HISTORY} минут подряд; сейчас доступно {len(history)}. Попробуйте чуть позже.")
+    try:
+        forecasts = comparison.compare(history)
+    except (ArithmeticError, ValueError, RuntimeError):
+        _logger.exception("Model comparison failed")
+        raise ApiError(503, "comparison_failed", "Не удалось рассчитать модели по текущим данным.") from None
+    origin = history[-1]["minute_end"]
+    return {
+        "calculated_at": datetime.now(UTC), "origin_at": origin, "season_minutes": comparison.SEASON,
+        "history": history, "forecasts": forecasts,
+        "targets": [origin + step * comparison.MINUTE for step in range(1, comparison.HORIZON + 1)],
+    }
 
 
 @app.get("/api/v1/forecasts", operation_id="listForecastRuns", response_model=models.Archive, responses=READ_ERRORS)

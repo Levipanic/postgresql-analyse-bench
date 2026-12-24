@@ -112,6 +112,20 @@ class Archive(BaseModel):
     runs: list[ForecastMeta]
 
 
+class ComparisonObservation(BaseModel):
+    minute_end: datetime
+    tps: float
+
+
+class Comparison(BaseModel):
+    calculated_at: datetime
+    origin_at: datetime
+    season_minutes: int
+    history: list[ComparisonObservation]
+    targets: list[datetime]
+    forecasts: dict[Literal["naive", "seasonal_naive", "arima", "prophet"], list[float]]
+
+
 class QueryEntry(BaseModel):
     query_id: str
     user_id: str

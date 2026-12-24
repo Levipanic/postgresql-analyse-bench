@@ -7,13 +7,11 @@ COPY docker/app/requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt
 
 FROM dependencies AS runtime
-COPY src /app/src
-USER 10001:10001
-
-FROM dependencies AS models
 COPY docker/postgres/requirements.txt /tmp/statistics.txt
 COPY docker/app/models.txt /tmp/models.txt
 RUN pip install --no-cache-dir -r /tmp/statistics.txt -r /tmp/models.txt
 ENV MPLCONFIGDIR=/tmp/matplotlib
 COPY src /app/src
 USER 10001:10001
+
+FROM runtime AS models

@@ -15,6 +15,23 @@
       <p>TPS — завершённые транзакции в секунду, включая откаты.</p>
       <p id="demo-banner" class="demo-notice" hidden></p>
     </header>
+    <section id="comparison" class="panel" hidden>
+      <h2>Сравнение моделей</h2>
+      <p>Четыре прогноза на 15 минут по одним и тем же свежим измерениям PostgreSQL.</p>
+      <button type="button" id="calculate" class="primary">Рассчитать на свежих данных</button>
+      <p id="comparison-status" role="status">Для расчёта нужно не менее 6 минут непрерывных измерений.</p>
+      <div class="model-switch" role="group" aria-label="Модель прогноза">
+        <button type="button" data-model="naive" aria-pressed="true" disabled>Последнее значение</button>
+        <button type="button" data-model="seasonal_naive" aria-pressed="false" disabled>Сезонное повторение</button>
+        <button type="button" data-model="arima" aria-pressed="false" disabled>ARIMA</button>
+        <button type="button" data-model="prophet" aria-pressed="false" disabled>Prophet</button>
+      </div>
+      <div id="comparison-result" hidden>
+        <p id="comparison-summary" role="status"></p>
+        <p class="legend"><span>Факт</span><span>Прогноз выбранной модели</span></p>
+        <svg id="comparison-chart" viewBox="0 0 960 320" role="img" aria-label="Сравнение факта с прогнозом выбранной модели"></svg>
+      </div>
+    </section>
     <section class="panel" aria-label="Состояние">
       <p id="status" role="status">Загружаем состояние…</p>
       <ul id="sources"></ul>

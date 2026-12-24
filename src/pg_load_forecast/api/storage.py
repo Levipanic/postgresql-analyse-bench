@@ -106,6 +106,29 @@ def latest(conn):
     ).fetchone()
 
 
+def comparison_history(conn, limit):
+    rows = conn.execute(
+        """
+        SELECT minute_end, tps, quality, datid
+        FROM monitor.metric_minutes
+        WHERE source_id = %s AND ready_at <= statement_timestamp()
+          AND minute_end > statement_timestamp() - make_interval(mins => %s)
+        ORDER BY minute_end DESC LIMIT %s
+        """,
+        (SOURCE, limit + 3, limit),
+    ).fetchall()
+    if not rows:
+        return []
+    result = []
+    latest_end = rows[0]["minute_end"]
+    for index, row in enumerate(rows):
+        if (row["quality"] != "ok" or row["tps"] is None or row["datid"] != rows[0]["datid"]
+                or row["minute_end"] != latest_end - timedelta(minutes=index)):
+            break
+        result.append(row)
+    return result[::-1]
+
+
 def archive(conn, before, limit):
     return conn.execute(
         RUN_SELECT + """ AND (%s::timestamptz IS NULL OR r.issued_at < %s)

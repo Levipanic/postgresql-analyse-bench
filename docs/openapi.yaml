@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: PostgreSQL load forecast API
   version: 0.1.0
-  description: Контракт чтения результатов мониторинга и прогноза для одной выбранной базы.
+  description: Мониторинг и прогноз нагрузки для одной выбранной базы.
 servers:
   - url: /
 paths:
@@ -71,6 +71,22 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/LatestForecast'}
         '422': {$ref: '#/components/responses/InvalidInput'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/forecast/compare:
+    post:
+      operationId: compareForecasts
+      summary: Пересчитать четыре прогноза по одним свежим измерениям без публикации выпуска
+      responses:
+        '200':
+          description: Общая история, метки целевых минут и прогнозы TPS на 15 минут
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Comparison'}
+        '409':
+          description: Недостаточно свежих непрерывных минутных измерений TPS
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
         '503': {$ref: '#/components/responses/Unavailable'}
   /api/v1/forecasts:
     get:
@@ -177,6 +193,30 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
   schemas:
+    Comparison:
+      type: object
+      required: [calculated_at, origin_at, season_minutes, history, targets, forecasts]
+      properties:
+        calculated_at: {type: string, format: date-time}
+        origin_at: {type: string, format: date-time}
+        season_minutes: {type: integer}
+        history:
+          type: array
+          items:
+            type: object
+            required: [minute_end, tps]
+            properties:
+              minute_end: {type: string, format: date-time}
+              tps: {type: number}
+        targets:
+          type: array
+          items: {type: string, format: date-time}
+        forecasts:
+          type: object
+          required: [naive, seasonal_naive, arima, prophet]
+          additionalProperties:
+            type: array
+            items: {type: number}
     Error:
       type: object
       required: [code, message]

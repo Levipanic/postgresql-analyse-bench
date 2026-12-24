@@ -34,10 +34,10 @@ function demoData(path, params) {
   }
 }
 
-async function get(path, params = {}) {
+async function get(path, params = {}, method = "GET") {
   if (demo) return demoData(path, params);
   const query = new URLSearchParams(params).toString();
-  const response = await fetch(`${api}${path}${query ? `?${query}` : ""}`, { cache: "no-store" });
+  const response = await fetch(`${api}${path}${query ? `?${query}` : ""}`, { method, cache: "no-store" });
   if (!response.ok) {
     const problem = await response.json();
     throw Object.assign(new Error(problem.message || "Запрос не выполнен"), { status: response.status });
@@ -45,15 +45,14 @@ async function get(path, params = {}) {
   return response.json();
 }
 
-function element(name, attrs, text) {
-  const node = document.createElementNS("http://www.w3.org/2000/svg", name);
-  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
-  if (text !== undefined) node.textContent = text;
-  byId("chart").append(node);
-}
-
-function draw(fact, predicted, threshold) {
-  byId("chart").replaceChildren();
+function draw(fact, predicted, threshold, chart = byId("chart"), comparison = null) {
+  function element(name, attrs, text) {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", name);
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+    if (text !== undefined) node.textContent = text;
+    chart.append(node);
+  }
+  chart.replaceChildren();
   const all = [...fact, ...predicted];
   if (!all.length) {
     element("text", { x: 60, y: 160, class: "chart-text" }, "Пока нет наблюдений для графика");
@@ -62,7 +61,7 @@ function draw(fact, predicted, threshold) {
   const left = 65, right = 937, top = 24, bottom = 275;
   const start = Math.min(...all.map((point) => point[0]));
   const finish = Math.max(start + 60000, ...all.map((point) => point[0]));
-  const max = Math.max(1, threshold ?? 0, ...all.map((point) => point[1] ?? 0)) * 1.1;
+  const max = Math.max(1, threshold ?? 0, comparison?.max ?? 0, ...all.map((point) => point[1] ?? 0)) * 1.1;
   const x = (time) => left + (right - left) * (time - start) / (finish - start);
   const y = (value) => bottom - (bottom - top) * value / max;
   const clock = new Intl.DateTimeFormat("ru-RU", { hour: "2-digit", minute: "2-digit" });
@@ -78,6 +77,11 @@ function draw(fact, predicted, threshold) {
   element("text", { x: right, y: 316, "text-anchor": "end", class: "chart-text" }, "Время (местное)");
   if (threshold !== null) {
     element("line", { x1: left, x2: right, y1: y(threshold), y2: y(threshold), class: "threshold" });
+  }
+  if (comparison) {
+    const boundary = x(comparison.origin);
+    element("line", { x1: boundary, x2: boundary, y1: top, y2: bottom, class: "forecast-origin" });
+    element("text", { x: boundary + 5, y: 17, class: "chart-text" }, "Начало прогноза");
   }
 
   for (const [points, style] of [[fact, "fact"], [predicted, "predicted"]]) {
@@ -95,6 +99,54 @@ function draw(fact, predicted, threshold) {
     }
     element("path", { d: path.trim(), class: style });
   }
+}
+
+function initComparison() {
+  const panel = byId("comparison");
+  const calculate = byId("calculate");
+  const message = byId("comparison-status");
+  const buttons = [...panel.querySelectorAll("[data-model]")];
+  let selected = buttons[0];
+  let data;
+
+  function render() {
+    const values = data.forecasts[selected.dataset.model];
+    const fact = data.history.map(({ minute_end, tps }) => [Date.parse(minute_end), tps]);
+    const predicted = data.targets.map((target, index) => [Date.parse(target), values[index]]);
+    const chart = byId("comparison-chart");
+    chart.setAttribute("aria-label", `Факт и прогноз: ${selected.textContent}`);
+    draw(fact, predicted, null, chart, {
+      origin: Date.parse(data.origin_at), max: Math.max(...Object.values(data.forecasts).flat()),
+    });
+    for (const button of buttons) button.setAttribute("aria-pressed", String(button === selected));
+    const detail = selected.dataset.model === "seasonal_naive" ? ` (цикл ${data.season_minutes} мин)` : "";
+    byId("comparison-summary").textContent = `${selected.textContent}${detail}: через 1 мин — `
+      + `${measured(values[0], "TPS")}, через ${values.length} мин — ${measured(values.at(-1), "TPS")}.`;
+  }
+
+  for (const button of buttons) button.addEventListener("click", () => {
+    selected = button;
+    render();
+  });
+  calculate.addEventListener("click", async () => {
+    calculate.disabled = true;
+    message.classList.remove("warning");
+    message.textContent = "Читаем TPS из PostgreSQL и рассчитываем четыре модели…";
+    try {
+      data = await get("/forecast/compare", {}, "POST");
+      const calculated = new Date(data.calculated_at).toLocaleTimeString("ru-RU");
+      message.textContent = `Рассчитано в ${calculated}. Данные: ${data.history.length} мин до ${stamp(data.origin_at)}.`;
+      render();
+      byId("comparison-result").hidden = false;
+      for (const button of buttons) button.disabled = false;
+    } catch (error) {
+      message.textContent = `${error.message}${data ? " Показан предыдущий расчёт." : ""}`;
+      message.classList.add("warning");
+    } finally {
+      calculate.disabled = false;
+    }
+  });
+  panel.hidden = false;
 }
 
 function renderStatus(status) {
@@ -239,4 +291,7 @@ byId("archive").addEventListener("change", () => {
   changeView();
 });
 refresh();
-if (!demo) setInterval(refresh, 10000);
+if (!demo) {
+  initComparison();
+  setInterval(refresh, 10000);
+}
